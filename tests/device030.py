@@ -13,11 +13,22 @@ def screenshot(name):
     (out/(name+'.png')).write_bytes(adb('exec-out','screencap','-p'))
 def launch():
     shell('am','start','-W','-n',pkg+'/dev.buildlens.offline.MainActivity')
-def ui():
+def snapshot():
     shell('uiautomator','dump','/sdcard/test-ui.xml')
     raw=adb('exec-out','cat','/sdcard/test-ui.xml')
     (out/'last.xml').write_bytes(raw)
     return [x.attrib for x in ET.fromstring(raw).iter('node')]
+def ui():
+    for _ in range(4):
+        nodes=snapshot()
+        if not any("Pixel Launcher isn't responding" in n.get("text","") for n in nodes):
+            return nodes
+        print("Waiting for the system launcher")
+        wait=next(n for n in nodes if n.get("text")=="Wait")
+        x,y,r,b=map(int,re.findall(r'\d+',wait['bounds']))
+        shell("input","tap",(x+r)//2,(y+b)//2)
+        time.sleep(4)
+    raise AssertionError("Launcher unavailable")
 def find(s):
     for _ in range(5):
         nodes=ui()
@@ -42,6 +53,7 @@ def cancel(label):
     find('BUILD SUCCESSFUL · line 2')
     print('PASS cancel',label,'retained previous result')
 def test():
+    time.sleep(12)
     launch()
     find('Gradle launcher missing')
     tap('Hindi advice')
