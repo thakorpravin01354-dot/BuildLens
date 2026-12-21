@@ -31,7 +31,10 @@ def tap(s):
 def cancel(label):
     tap(label)
     time.sleep(1)
-    assert any('documentsui' in n.get('package','') for n in ui()),'Picker not in foreground'
+    for _ in range(4):
+        nodes=ui()
+        if any("documentsui" in n.get("package","") for n in nodes): break
+    else: raise AssertionError("Picker not in foreground")
     for _ in range(4):
         shell('input','keyevent',4)
         if any(n.get('package')==pkg for n in ui()):break
@@ -54,20 +57,34 @@ def test():
     find('No rule matched')
     screenshot('02-success')
     print('PASS successful build and zero matches')
-    shell('settings','put','system','user_rotation',1)
-    time.sleep(2)
+    cancel('Open file')
+    cancel('Save report')
+    screenshot('05-cancel')
+    def orientation(landscape):
+        import struct
+        for i in range(8):
+            time.sleep(1)
+            raw=adb('exec-out','screencap','-p')
+            w,h=struct.unpack('>II',raw[16:24])
+            if (w>h)==landscape:
+                print('Dimensions',w,h)
+                return True
+        return False
+    shell('wm','fixed-to-user-rotation','enabled')
+    shell('wm','user-rotation','lock',1)
+    if not orientation(True):
+        shell('wm','fixed-to-user-rotation','disabled')
+        shell('wm','user-rotation','free')
+        adb('emu','rotate','right')
+        assert orientation(True)
     screenshot('03-landscape')
-    w,h=__import__('struct').unpack('>II',(out/'03-landscape.png').read_bytes()[16:24])
-    assert w>h
-    shell('settings','put','system','user_rotation',0)
-    time.sleep(2)
+    shell('wm','fixed-to-user-rotation','enabled')
+    shell('wm','user-rotation','lock',0)
+    assert orientation(False)
     find('BUILD SUCCESSFUL · line 2')
     assert find('Hindi advice')['checked']=='true'
     screenshot('04-return')
     print('PASS rotation and result retention')
-    cancel('Open file')
-    cancel('Save report')
-    screenshot('05-cancel')
     shell('am','force-stop',pkg)
     launch()
     assert find('Hindi advice')['checked']=='true'
