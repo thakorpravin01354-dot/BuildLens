@@ -1,0 +1,83 @@
+name: Publish tested BuildLens 0.3.0 preview
+on:
+  push:
+    branches: [publication/preview-030]
+    paths: ['.github/workflows/publish-030.yml']
+permissions:
+  actions: read
+  contents: write
+concurrency: publish-buildlens-030
+jobs:
+  publish:
+    if: github.repository == 'thakorpravin01354-dot/BuildLens'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: thakorpravin01354-dot/BuildLens
+      SOURCE: 8a8e4a1b1f4c669bb2d20744d402739e950d54ef
+      APK: BuildLens-0.3.0-test.apk
+    steps:
+      - name: Retrieve and validate the original APK
+        run: |
+          set -euo pipefail
+          test "$(gh run view 50837869437 --json headSha --jq .headSha)" = "$SOURCE"
+          test "$(gh run view 50842671749 --json conclusion --jq .conclusion)" = success
+          gh run download 50837869437 -n BuildLens-0.3.0-test -D original
+          cp "original/$APK" .
+          echo 'fd805821a0b61d5ba0de5bccf2a330eed5f0e517f5011f5a78c15f0c70e3f76e  BuildLens-0.3.0-test.apk' > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK" | tee signature.txt
+          grep -F 'certificate SHA-256 digest: 2aafb568c52de5c53f4025ab3f68840a387162b44e4dc33fef2052a86c99b177' signature.txt
+      - name: Publish preview without replacing existing releases
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'NOTES'
+          # BuildLens 0.3.0 · Android preview
+          
+          When a Gradle build fails, the first error can be less useful than the cause reported a few lines later. BuildLens now recommends a line to check first. For example, when dependency resolution fails because a repository returned HTTP 429, the app points to the rate limit and links the nearby download failure.
+          
+          ## What changed
+          
+          - **50 diagnostic categories**, up from 15 in the last public preview. New checks cover repository responses, build tools, Kotlin compatibility, signing and installation.
+          - **Build outcome and severity.** See explicit Gradle success or failure markers, warnings and possible relationships between messages. Logs containing several build summaries prompt you to check one build at a time.
+          - **Hindi advice.** Switch between English and Hindi suggestions. Use Copy solution to copy only the advice. The rest of the interface and the matching rules use English.
+          - **Text reports.** Choose a destination with the Android document picker. The report includes categories, line numbers and suggested next steps. The raw evidence lines stay out of the report.
+          
+          ## Try it
+          
+          On Android 8.0 or later, install the test APK. Open the sample, switch to Hindi and tap the copy button. For a second example, try the following input.
+          
+          ```text
+          Starting build
+          Could not resolve all files for configuration demo
+          Caused by: HTTP 429 Too Many Requests
+          BUILD FAILED in 5s
+          ```
+          
+          Expect two matches. Check line 3 first. Save a report to see the advice without the input text.
+          
+          ## Before installing
+          
+          This test APK uses the package ID `dev.buildlens.offline.test030` and a one-time test certificate. It can coexist with the earlier preview. It cannot receive an in-place update signed by a different key. Save any reports you need before removing a test installation. The APK requests no Android permissions.
+          
+          The analyzer accepts UTF-8 files up to 2 MiB. Only the first occurrence per category appears. Rule-based suggestions can miss a cause or flag quoted errors. Check the original log before changing a build.
+          
+          [Report a problem](https://github.com/thakorpravin01354-dot/BuildLens/issues/new?template=preview.md) with a short invented example, Android version and expected line number. Keep private logs and credentials out of public issues.
+          
+          [135 Java checks and APK verification](https://github.com/thakorpravin01354-dot/BuildLens/actions/runs/50837869437) · [Android 15 emulator results](https://github.com/thakorpravin01354-dot/BuildLens/actions/runs/50842671749)
+          
+          APK SHA-256 `fd805821a0b61d5ba0de5bccf2a330eed5f0e517f5011f5a78c15f0c70e3f76e`
+          NOTES
+          gh release create v0.3.0 "$APK" SHA256SUMS.txt signature.txt --target "$SOURCE" --prerelease --title "BuildLens v0.3.0 – Android preview" --notes-file notes.md
+      - name: Check public release and download bytes
+        run: |
+          set -euo pipefail
+          gh release view v0.3.0 --json url,isDraft,isPrerelease,assets,tagName
+          mkdir verified
+          cd verified
+          for asset in "$APK" SHA256SUMS.txt signature.txt; do
+            curl -fsSL --retry 4 --retry-all-errors "https://github.com/$GH_REPO/releases/download/v0.3.0/$asset" -o "$asset"
+            cmp "../$asset" "$asset"
+          done
+          sha256sum -c SHA256SUMS.txt
