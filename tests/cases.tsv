@@ -14,3 +14,37 @@ Duplicate class X found in modules A and B	Duplicate classes
 Android resource linking failed	Resource linking failed
 error: cannot find symbol	Missing code reference
 Received status code 429 from server: Too Many Requests	Too many requests (HTTP 429)
+HTTP 401 Unauthorized	Repository login required
+HTTP 403 Forbidden	Repository access denied
+HTTP 404 Not Found	Artifact URL missing
+HTTP 503 Service Unavailable	Repository service error
+java.net.SocketTimeoutException: Read timed out	Download timed out
+PKIX path building failed	Certificate chain rejected
+Connection refused	Connection refused
+Could not resolve all files for configuration ':app:compileClasspath'	Dependency resolution failed
+Could not find org.example:demo:1.2	Dependency version missing
+Plugin [id: 'example.demo'] was not found	Plugin missing
+Some licenses have not been accepted	SDK license pending
+Failed to find Build Tools revision 35.0.0	Build Tools missing or damaged
+NDK not configured	NDK installation incomplete
+Could not find CMake	CMake unavailable
+JAVA_HOME is set to an invalid directory	JAVA_HOME misconfigured
+Inconsistent JVM-target compatibility detected	Java and Kotlin targets differ
+Module was compiled with an incompatible version of Kotlin	Kotlin metadata incompatible
+Namespace not specified	Android namespace missing
+Could not find method demo() for arguments	Unknown Gradle method
+Could not get unknown property 'demo'	Unknown Gradle property
+Task 'assembleFoo' not found in root project	Gradle task missing
+Timeout waiting to lock build cache	Gradle cache locked
+Gradle build daemon disappeared unexpectedly	Gradle daemon stopped
+Unable to create native thread	Thread limit reached
+android:exported needs to be explicitly specified	Component visibility missing
+Duplicate resources	Resource defined twice
+XML document structures must start and end within the same entity	Malformed XML
+Missing classes detected while running R8	R8 missing classes
+Cannot fit requested classes in a single dex file	DEX reference limit
+Keystore file 'example.jks' not found for signing config	Signing file missing
+Keystore password was incorrect	Signing credentials rejected
+INSTALL_FAILED_UPDATE_INCOMPATIBLE	Installed signature differs
+INSTALL_FAILED_VERSION_DOWNGRADE	Older version blocked
+INSTALL_FAILED_NO_MATCHING_ABIS	Native architecture mismatch

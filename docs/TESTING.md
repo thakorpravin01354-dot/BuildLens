@@ -1,12 +1,27 @@
-# Verification for v0.2.0
+# 0.3.0 test plan
 
-## Host
+Run sh tests/check.sh with JDK 17 or later. Expected result is 135 checks. The combined synthetic test checks 50 matches and the outcome on line 51. Tests also cover Devanagari advice, sensitive input exclusion, HTTP failures, cause selection, repeated messages, line order and size limits.
+
+## New device checks still required
+
+1. Launch the sample, switch Hindi on and tap Copy solution. Paste into an empty note. Only the Hindi advice should appear. Switch back to English.
+2. Import tests/cause.txt. Expect a failed outcome with the HTTP 429 cause on line 3 and related resolution failure on line 2. Save a report and check it includes advice but no raw input or sample path.
+3. Open tests/success.txt. Expect BUILD SUCCESSFUL on line 2 with no errors. Rotate and check the result.
+4. Test cancellation of the file picker and report picker. No document should be saved on cancellation.
+
+## How to interpret results
+
+The analyzer gives priority to explicit Caused by lines, then indented Gradle causes beginning with a greater-than sign. Generic summaries have lower priority. A near match within 12 lines of the lead in the same group is labeled possibly related. These labels do not prove causation.
+
+## Historical observations for v0.2.0
+
+### Earlier host
 
 Run `sh tests/check.sh` from the repository root with JDK 17 or a compatible newer JDK. The test script creates a temporary classes directory and deletes it on exit. Expected output is **PASS 31 host checks**. The preparation host used the JDK 21 compiler with source and target 17, which warned about the system modules path. This checks the analyzer separately from the Android activity.
 
 Run `python3 tests/make_limits.py NEW_DIRECTORY` to create two synthetic UTF-8 files in a new directory. The second file adds exactly one byte. The two expected results below were also observed in a separate host run of the Java analyzer.
 
-## Android observations
+### Earlier Android observations
 
 The following results were observed in screenshots supplied from one phone using synthetic input. The comparison uses the planned inputs and visible output. The screenshots do not establish an APK hash, an exact binary-to-source match, or a device compatibility matrix.
 

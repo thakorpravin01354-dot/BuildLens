@@ -1,0 +1,55 @@
+name: BuildLens 0.3.0 development checks
+on:
+  push:
+    branches: [development/v0.3.0]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      APK: BuildLens-0.3.0-test.apk
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check source and Java rules
+        run: |
+          sha256sum -c SHA256SUMS
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME/bin" >> "$GITHUB_PATH"
+          sh tests/check.sh
+      - name: Package unsigned app and isolated test app
+        run: bash tools/sdk-build.sh
+      - name: Verify test signature and package
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
+          key="$RUNNER_TEMP/preview.p12"
+          trap 'rm -f "$key"' EXIT
+          export KEYPASS="$(openssl rand -hex 32)"
+          keytool -genkeypair -alias preview -keystore "$key" -storetype PKCS12 -storepass:env KEYPASS -keypass:env KEYPASS -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=BuildLens 0.3.0 Preview"
+          zipalign -f -p 4 out/test.apk "$RUNNER_TEMP/aligned.apk"
+          apksigner sign --ks "$key" --ks-pass env:KEYPASS --out "$APK" "$RUNNER_TEMP/aligned.apk"
+          apksigner verify --verbose --print-certs "$APK" | tee signature.txt
+          zipalign -c -p 4 "$APK"
+          aapt dump badging "$APK" > badging.txt
+          grep -F "package: name='dev.buildlens.offline.test030' versionCode='3' versionName='0.3.0'" badging.txt
+          grep -F "sdkVersion:'26'" badging.txt
+          grep -F "targetSdkVersion:'35'" badging.txt
+          grep -F "launchable-activity: name='dev.buildlens.offline.MainActivity'" badging.txt
+          if grep -E '^uses-permission|^application-debuggable' badging.txt; then exit 1; fi
+          sha256sum "$APK" BuildLens-0.3.0-unsigned.apk | tee SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BuildLens-0.3.0-test
+          if-no-files-found: error
+          path: |
+            BuildLens-0.3.0-test.apk
+            BuildLens-0.3.0-unsigned.apk
+            SHA256SUMS.txt
+            signature.txt

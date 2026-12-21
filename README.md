@@ -1,16 +1,20 @@
-# BuildLens for Android
+# BuildLens 0.3.0 · Development
 
-> Development branch. This source adds HTTP 429 detection and passes 40 Java host checks. The published v0.2.0 APK and the device results below cover the original 15 categories. The new rule has not been tested on Android.
+Analyze Android build logs on your phone. The analyzer works offline, groups duplicate messages and shows a likely cause when it finds one. Android 8.0 or newer.
 
-Find the first line behind a familiar Android build error. Paste output from AndroidIDE or Gradle, or open a local UTF-8 file. BuildLens highlights matching lines, groups repeated messages and suggests what to check next.
+## New in this branch
 
-**v0.2.0 · Android 8.0+ · Java · MIT**
+- 50 English detection rules covering dependency downloads, toolchains, Android resources, signing and installation.
+- A suggested starting line, issue levels and nearby messages that may be related. These are heuristics. A single category can hide later occurrences.
+- Switch between English and Hindi advice. Titles and the rest of the interface remain in English. Tap **Copy solution** to copy only the selected advice.
+- **Save report** opens Android’s document picker. The UTF-8 text report contains categories, line numbers and advice. It excludes raw log lines, paths and project names. The chosen document provider controls where the report is stored.
+- Explicit Gradle success and failure summaries. Multiple summaries request separate logs. No matching rule alone does not mean a build succeeded.
 
-[Download the Android preview](https://github.com/thakorpravin01354-dot/BuildLens/releases/download/v0.2.0/BuildLens-0.2.0-preview.apk) · [Checksums and release notes](https://github.com/thakorpravin01354-dot/BuildLens/releases/tag/v0.2.0) · [Share feedback](https://github.com/thakorpravin01354-dot/BuildLens/issues/new?template=preview.md)
+## Builds and signing
 
-The preview installs as **BuildLens Preview**, separately from a local build. It uses a one-time signing key. Future builds will require a separate installation.
+For a development build open this project root in AndroidIDE and select Assemble Debug. The debug ID ends in .debug. For the separate CI smoke test use only BuildLens-0.3.0-test.apk. Its ID ends in .test030 and its signing key lasts one run. Reinstalling a different test build may require removing the previous test app. The unsigned APK cannot be installed directly. See [local signing](docs/SIGNING.md) for a permanent identity.
 
-**One-minute test** — Open the sample and look for the missing launcher on line 2. Then try a short log of your own. Tell us which suggestion helped or which line we missed. Please leave private logs out of public issues.
+The [earlier v0.2.0 preview](https://github.com/thakorpravin01354-dot/BuildLens/releases/tag/v0.2.0) is a separate download with 15 categories. These screenshots show that previous version.
 
 <table>
 <tr>
@@ -26,13 +30,13 @@ The preview installs as **BuildLens Preview**, separately from a local build. It
 1. Launch the app. The built-in sample should show **Gradle launcher missing** on line 2.
 2. Tap **Clear**, long-press the text field, paste one failed build and tap **Analyze log**.
 3. Alternatively, tap **Open file** and select [multiple.txt](tests/multiple.txt) from the extracted project. BuildLens analyzes it automatically. The repeated SDK warning counts once, so the results are on lines 2 and 4.
-4. Long-press a result excerpt or suggestion to copy it. Use **Clear** before switching logs.
+4. Tap Copy solution for the advice. Use **Clear** before switching logs.
 
 An error such as `bash: ./gradlew: No such file or directory` suggests checking the project root and wrapper files. An exit code alone can have several causes, so BuildLens leaves an isolated `exit code 127` unmatched.
 
 ## What it detects
 
-The [16 examples](tests/cases.tsv) cover the Gradle launcher and wrapper, network errors, HTTP rate limits and offline dependencies, SDK paths and platforms, Java and Gradle versions, memory and storage, manifest merging, duplicate classes, resource linking and unresolved code references.
+The [50 examples](tests/cases.tsv) cover the Gradle launcher and wrapper, network errors, HTTP rate limits and offline dependencies, SDK paths and platforms, Java and Gradle versions, memory and storage, manifest merging, duplicate classes, resource linking and unresolved code references.
 
 Rules match English text in log order. Only the first match per category appears. A highlighted line is a clue. It might be a quoted message, an earlier failure, or a symptom of another error. A log with no matches can still contain a failed build.
 

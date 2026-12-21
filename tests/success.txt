@@ -1,0 +1,2 @@
+Starting build
+BUILD SUCCESSFUL in 8s

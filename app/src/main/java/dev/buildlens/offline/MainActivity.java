@@ -2,6 +2,7 @@ package dev.buildlens.offline;
 
 import android.app.*;
 import android.content.*;
+import android.content.ClipboardManager;
 import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
@@ -27,6 +28,12 @@ public final class MainActivity extends Activity {
     private TextView status;
     private String imported;
     private boolean updating;
+    private boolean hindi;
+    private Analyzer.Result current;
+    private Button export;
+    private String pendingReport;
+    private static final int SAVE=13;
+    private final ExecutorService writer=Executors.newSingleThreadExecutor();
     private final java.util.ArrayList<android.text.style.BackgroundColorSpan> highlights=new java.util.ArrayList<>();
     private void removeHighlights() {
         for (android.text.style.BackgroundColorSpan span:highlights) editor.getText().removeSpan(span);
@@ -104,7 +111,7 @@ public final class MainActivity extends Activity {
         body.setFocusableInTouchMode(true);
         page.addView(body);
         setContentView(page);
-        text(body,"BUILDLENS     /     OFFLINE     0.2.0",13,GREEN,true,0);
+        text(body,"BUILDLENS     /     OFFLINE     0.3.0",13,GREEN,true,0);
         text(body,"Check a build log",28,INK,true,9);
         text(body,"Long-press to paste, or open a UTF-8 log up to 2 MiB.",15,MUTED,false,5);
         editor = new EditText(this);
@@ -151,6 +158,20 @@ public final class MainActivity extends Activity {
             actions.addView(buttons[i],p);
         }
         add(body,actions,9);
+        hindi=getPreferences(MODE_PRIVATE).getBoolean("hindi",false);
+        Switch language=new Switch(this);
+        language.setText("हिन्दी में सुझाव  ·  Hindi advice");
+        language.setChecked(hindi);
+        language.setMinHeight(dp(48));
+        language.setOnCheckedChangeListener((view,enabled) -> {
+            hindi=enabled;
+            getPreferences(MODE_PRIVATE).edit().putBoolean("hindi",enabled).apply();
+            if(current!=null) render(current,true);
+        });
+        add(body,language,6);
+        export=button("Save report · No raw log",false,v->saveReport());
+        export.setVisibility(View.GONE);
+        add(body,export,4);
         status = text(body,"",15,GREEN,true,18);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         results = column();
@@ -180,6 +201,9 @@ public final class MainActivity extends Activity {
     }
     private void reset() {
         revision++;
+        current=null;
+        status.setTextColor(GREEN);
+        export.setVisibility(View.GONE);
         if(job!=null) job.cancel(true);
         removeHighlights();
         results.removeAllViews();
@@ -203,6 +227,21 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);
+        if(request==SAVE) {
+            final String report=pendingReport;
+            pendingReport=null;
+            if(result!=RESULT_OK || data==null || data.getData()==null) return;
+            if(report==null) { notifyUser("Please save again after rotation."); return; }
+            final Uri dest=data.getData();
+            writer.execute(()->{
+                try(OutputStream out=getContentResolver().openOutputStream(dest,"wt")) {
+                    if(out==null) throw new IOException();
+                    out.write(report.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                } catch(Exception e) {notifyUser("Save failed. Choose a writable folder.");return;}
+                notifyUser("Report saved.");
+            });
+            return;
+        }
         if(request==OPEN && result==RESULT_OK && data!=null && data.getData()!=null)
             analyze(data.getData());
     }
@@ -222,11 +261,11 @@ public final class MainActivity extends Activity {
                         log=Analyzer.read(stream);
                     }
                 } else log=original;
-                List<Analyzer.Hit> hits=Analyzer.scan(log);
+                Analyzer.Result analysis=Analyzer.analyze(log);
                 runOnUiThread(() -> {
                     if(token!=revision) return;
                     if(file!=null) setLog(log);
-                    render(hits,Analyzer.SAMPLE.equals(log));
+                    render(analysis,Analyzer.SAMPLE.equals(log));
                 });
             } catch(Exception e) {
                 String message=e instanceof CharacterCodingException ? "Choose a UTF-8 text file." :
@@ -236,23 +275,51 @@ public final class MainActivity extends Activity {
             }
         });
     }
-    private void render(List<Analyzer.Hit> hits,boolean example) {
+    private void notifyUser(String msg) {
+        runOnUiThread(()->Toast.makeText(getApplicationContext(),msg,Toast.LENGTH_SHORT).show());
+    }
+    private void saveReport() {
+        if(current==null) return;
+        pendingReport=current.report(hindi);
+        Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("text/plain").putExtra(Intent.EXTRA_TITLE,"BuildLens-report.txt");
+        try { startActivityForResult(intent,SAVE); }
+        catch(ActivityNotFoundException ex) {pendingReport=null;notifyUser("No document picker available.");}
+    }
+    private void render(Analyzer.Result analysis,boolean example) {
+        removeHighlights();
+        results.removeAllViews();
+        current=analysis;
+        export.setVisibility(View.VISIBLE);
+        List<Analyzer.Hit> hits=analysis.hits;
         highlight(hits);
         String prefix=example ? "Sample  ·  " : "";
-        status.setText(prefix+(hits.isEmpty() ? "No rule matched. Check the first error or Caused by line."
-                : hits.size()+" possible issue"+(hits.size()==1 ? "" : "s")+"  ·  First on line "+hits.get(0).line));
-        for(Analyzer.Hit hit:hits) {
+        status.setText(prefix+analysis.summary());
+        status.setTextColor(analysis.outcome.equals("FAILED") ? 0xff92351c : GREEN);
+        List<Analyzer.Hit> ordered=new java.util.ArrayList<>(hits);
+        if(analysis.lead!=null) {ordered.remove(analysis.lead);ordered.add(0,analysis.lead);}
+        for(Analyzer.Hit hit:ordered) {
             LinearLayout card=column();
             card.setBackground(round(Color.WHITE,16));
             card.setPadding(dp(15),dp(14),dp(15),dp(16));
-            text(card,"LINE "+hit.line,13,GREEN,true,0);
+            String severity=analysis.severity(hit);
+            int accent=severity.equals("Info") ? GREEN : hit.warning ? 0xff815000 : 0xff94351b;
+            text(card,"LINE "+hit.line+"   /   "+severity+"  ·  "+analysis.level(hit),13,accent,true,0);
             text(card,hit.title,20,INK,true,4);
             TextView evidence=text(card,hit.evidence,14,0xff543604,false,10);
             evidence.setTypeface(Typeface.MONOSPACE);
             evidence.setBackground(round(0xffffedbe,8));
             evidence.setPadding(dp(10),dp(9),dp(10),dp(9));
             evidence.setTextIsSelectable(true);
-            text(card,hit.advice,15,INK,false,10).setTextIsSelectable(true);
+            String advice=hit.solution(hindi);
+            text(card,advice,16,INK,false,10).setTextIsSelectable(true);
+            add(card,button(hindi ? "सुझाव कॉपी करें" : "Copy solution",false,v->{
+                ClipboardManager manager=getSystemService(ClipboardManager.class);
+                if(manager!=null) {
+                    manager.setPrimaryClip(ClipData.newPlainText("BuildLens",advice));
+                    notifyUser(hindi ? "कॉपी हो गया" : "Solution copied");
+                }
+            }),12);
             add(results,card,12);
         }
         if(!example) page.post(() -> page.smoothScrollTo(0,Math.max(0,status.getTop()-dp(40))));
@@ -260,6 +327,7 @@ public final class MainActivity extends Activity {
     @Override protected void onDestroy() {
         revision++;
         worker.shutdownNow();
+        writer.shutdown();
         super.onDestroy();
     }
 }

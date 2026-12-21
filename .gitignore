@@ -10,3 +10,9 @@ local.properties
 *.pem
 .env
 __pycache__/
+
+*.p12
+*.pfx
+*.properties.local
+*.idsig
+out/
