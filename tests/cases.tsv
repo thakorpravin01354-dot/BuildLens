@@ -1,0 +1,15 @@
+bash: ./gradlew: No such file or directory	Gradle launcher missing
+bash: ./gradlew: Permission denied	Launcher permission denied
+Could not load main class org.gradle.wrapper.GradleWrapperMain	Wrapper class unavailable
+java.net.UnknownHostException: example.invalid	Network or DNS unavailable
+No cached version of demo available for offline mode	Dependency missing offline
+SDK location not found	Android SDK path missing
+Failed to find target with hash string 'android-35'	Android platform unavailable
+Android Gradle plugin requires Java 17	Java compatibility issue
+Minimum supported Gradle version is 8	Gradle version mismatch
+java.lang.OutOfMemoryError	Build ran out of memory
+No space left on device	Storage exhausted
+Manifest merger failed	Manifest merge conflict
+Duplicate class X found in modules A and B	Duplicate classes
+Android resource linking failed	Resource linking failed
+error: cannot find symbol	Missing code reference

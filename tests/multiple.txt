@@ -1,0 +1,4 @@
+Starting build
+SDK location not found
+SDK location not found
+java.lang.OutOfMemoryError: Java heap space
