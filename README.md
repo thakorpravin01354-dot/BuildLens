@@ -1,5 +1,7 @@
 # BuildLens for Android
 
+> Development branch. This source adds HTTP 429 detection and passes 40 Java host checks. The published v0.2.0 APK and the device results below cover the original 15 categories. The new rule has not been tested on Android.
+
 Find the first line behind a familiar Android build error. Paste output from AndroidIDE or Gradle, or open a local UTF-8 file. BuildLens highlights matching lines, groups repeated messages and suggests what to check next.
 
 **v0.2.0 · Android 8.0+ · Java · MIT**
@@ -30,7 +32,7 @@ An error such as `bash: ./gradlew: No such file or directory` suggests checking 
 
 ## What it detects
 
-The [15 examples](tests/cases.tsv) cover the Gradle launcher and wrapper, network and offline dependencies, SDK paths and platforms, Java and Gradle versions, memory and storage, manifest merging, duplicate classes, resource linking and unresolved code references.
+The [16 examples](tests/cases.tsv) cover the Gradle launcher and wrapper, network errors, HTTP rate limits and offline dependencies, SDK paths and platforms, Java and Gradle versions, memory and storage, manifest merging, duplicate classes, resource linking and unresolved code references.
 
 Rules match English text in log order. Only the first match per category appears. A highlighted line is a clue. It might be a quoted message, an earlier failure, or a symptom of another error. A log with no matches can still contain a failed build.
 

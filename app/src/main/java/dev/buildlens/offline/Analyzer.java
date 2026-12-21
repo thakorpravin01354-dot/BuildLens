@@ -28,6 +28,8 @@ public final class Analyzer {
             "Check gradle/wrapper/gradle-wrapper.jar and the launcher classpath. Restore the matching wrapper set from version control."),
         new Rule("network is unreachable|unknownhostexception|could not resolve host|name or service not known", "Network or DNS unavailable",
             "Check the failing host and network access. A wrapper download needs a cached distribution or network access even when Gradle tasks use offline mode."),
+        new Rule("\\b(?:received status code 429 from server|http(?:/[0-9.]{1,8})?[ \\t]+429[ \\t]+too many requests)\\b", "Too many requests (HTTP 429)",
+            "The server is limiting requests. Pause retries and follow any Retry-After delay. For dependency downloads, reuse the Gradle cache and check for parallel builds fetching the same files."),
         new Rule("no cached version .{0,512}offline mode|no cached resource .{0,512}offline mode", "Dependency missing offline",
             "Check which dependency and version the log names. Populate the cache from the configured trusted repository before retrying offline."),
         new Rule("sdk location not found|android_home is not set", "Android SDK path missing",

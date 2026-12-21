@@ -13,3 +13,4 @@ Manifest merger failed	Manifest merge conflict
 Duplicate class X found in modules A and B	Duplicate classes
 Android resource linking failed	Resource linking failed
 error: cannot find symbol	Missing code reference
+Received status code 429 from server: Too Many Requests	Too many requests (HTTP 429)
