@@ -29,10 +29,19 @@ jobs:
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           image="system-images;android-35;google_apis;x86_64"
           sdkmanager "emulator" "platform-tools" "$image" > /tmp/packages.log
-          echo no | avdmanager create avd -n lens -k "$image" --force
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd -n lens -k "$image" -d pixel_6 --force
+          avdmanager list avd
+          ini=$(find "$HOME" "$RUNNER_TEMP" -name lens.ini -print -quit)
+          test -n "$ini"
+          export ANDROID_AVD_HOME="$(dirname "$ini")"
+          emulator -list-avds | grep -x lens
           adb start-server
-          nohup emulator -avd lens -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -no-metrics -memory 3072 -cores 2 >/tmp/avd.log 2>&1 </dev/null &
-          for i in {1..120}; do
+          nohup emulator -avd lens -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -no-metrics -memory 3072 -cores 2 >/tmp/avd.log 2>&1 </dev/null &
+          pid=$!
+          for i in {1..100}; do
+            kill -0 "$pid" || { tail -60 /tmp/avd.log; exit 1; }
             if adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; then break; fi
             sleep 3
           done
