@@ -40,10 +40,27 @@ jobs:
           if [[ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" || ! -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" ]]; then
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
           fi
-          echo 'distributionSha256Sum=f397b287023acdba1e9f6fc5ea72d22dd63669d59ed4a289a29b1a76eee151c6' >> gradle/wrapper/gradle-wrapper.properties
-          sed -i "s/applicationId 'dev.buildlens.offline'/applicationId 'dev.buildlens.offline.preview020'/" app/build.gradle
-          sed -i 's/android:label="BuildLens"/android:label="BuildLens Preview"/' app/src/main/AndroidManifest.xml
-          bash gradlew --no-daemon :app:assembleRelease
+          export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
+          platform="$ANDROID_HOME/platforms/android-35/android.jar"
+          mkdir -p out/classes out/dex app/build/outputs/apk/release
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          android = '{http://schemas.android.com/apk/res/android}'
+          ET.register_namespace('android', android[1:-1])
+          doc = ET.parse('app/src/main/AndroidManifest.xml')
+          root = doc.getroot()
+          root.set('package', 'dev.buildlens.offline.preview020')
+          root.find('application').set(android+'label', 'BuildLens Preview')
+          root.find('application/activity').set(android+'name', 'dev.buildlens.offline.MainActivity')
+          doc.write('out/AndroidManifest.xml',encoding='utf-8',xml_declaration=True)
+          PY
+          aapt2 compile --dir app/src/main/res -o out/res.zip
+          aapt2 link -o out/unsigned.apk -I "$platform" --manifest out/AndroidManifest.xml --min-sdk-version 26 --target-sdk-version 35 --version-code 2 --version-name 0.2.0 out/res.zip
+          javac -encoding UTF-8 --release 8 -classpath "$platform" -d out/classes app/src/main/java/dev/buildlens/offline/*.java
+          jar cf out/classes.jar -C out/classes .
+          d8 --release --min-api 26 --lib "$platform" --output out/dex out/classes.jar
+          zip -q -j out/unsigned.apk out/dex/classes.dex
+          mv out/unsigned.apk app/build/outputs/apk/release/app-release-unsigned.apk
       - name: Sign once and verify the packaged APK
         shell: bash
         run: |
@@ -79,7 +96,7 @@ jobs:
 
           **Help improve detection** by [reporting a missed error or false positive](https://github.com/thakorpravin01354-dot/BuildLens/issues/new?template=diagnosis.md). Share a short synthetic example, expected line number and actual result. Keep private logs and credentials off GitHub.
 
-          The source tag contains the original app. The build workflow changes the displayed app name and package ID for the preview, pins the Gradle download checksum and signs the release APK. The Java analyzer and source version were tested separately. This preview APK has not been run on a phone.
+          The source tag contains the original app. The build workflow changes the displayed app name and package ID for the preview, uses Android SDK 35 tools directly and signs the release APK. The Java analyzer and source version were tested separately. This preview APK has not been run on a phone.
           NOTES
           gh release create v0.2.0 "$APK" SHA256SUMS.txt signature.txt --target "$SOURCE" --prerelease --title "BuildLens v0.2.0 – Android preview" --notes-file notes.md
           gh release view v0.2.0 --json url,assets,isDraft,isPrerelease,tagName
