@@ -2,7 +2,13 @@
 
 Find the first line behind a familiar Android build error. Paste output from AndroidIDE or Gradle, or open a local UTF-8 file. BuildLens highlights matching lines, groups repeated messages and suggests what to check next.
 
-**v0.2.0 · Android 8.0+ · Java · MIT · Source release**
+**v0.2.0 · Android 8.0+ · Java · MIT**
+
+[Download the Android preview](https://github.com/thakorpravin01354-dot/BuildLens/releases/download/v0.2.0/BuildLens-0.2.0-preview.apk) · [Checksums and release notes](https://github.com/thakorpravin01354-dot/BuildLens/releases/tag/v0.2.0) · [Share feedback](https://github.com/thakorpravin01354-dot/BuildLens/issues/new?template=preview.md)
+
+The preview installs as **BuildLens Preview**, separately from a local build. It uses a one-time signing key. Future builds will require a separate installation.
+
+**One-minute test** — Open the sample and look for the missing launcher on line 2. Then try a short log of your own. Tell us which suggestion helped or which line we missed. Please leave private logs out of public issues.
 
 <table>
 <tr>
