@@ -1,0 +1,87 @@
+name: BuildLens 0.2.0 preview
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/preview-020.yml']
+permissions:
+  contents: write
+concurrency: buildlens-preview-020
+jobs:
+  preview:
+    if: github.repository == 'thakorpravin01354-dot/BuildLens' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      SOURCE: 4301a61387c58fe1428b02ebaf71f76ee23c25a9
+      GH_REPO: thakorpravin01354-dot/BuildLens
+      APK: BuildLens-0.2.0-preview.apk
+    steps:
+      - name: Check out the fixed source revision
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 4301a61387c58fe1428b02ebaf71f76ee23c25a9
+          persist-credentials: false
+      - name: Verify source and run analyzer tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE"
+          sha256sum -c SHA256SUMS
+          echo '2db75c40782f5e8ba1fc278a5574bab070adccb2d21ca5a6e5ed840888448046  gradle/wrapper/gradle-wrapper.jar' | sha256sum -c -
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME/bin" >> "$GITHUB_PATH"
+          sh tests/check.sh
+      - name: Assemble separate preview with Android SDK 35
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" || ! -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+          fi
+          echo 'distributionSha256Sum=f397b287023acdba1e9f6fc5ea72d22dd63669d59ed4a289a29b1a76eee151c6' >> gradle/wrapper/gradle-wrapper.properties
+          sed -i "s/applicationId 'dev.buildlens.offline'/applicationId 'dev.buildlens.offline.preview020'/" app/build.gradle
+          sed -i 's/android:label="BuildLens"/android:label="BuildLens Preview"/' app/src/main/AndroidManifest.xml
+          bash gradlew --no-daemon :app:assembleRelease
+      - name: Sign once and verify the packaged APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
+          key="$RUNNER_TEMP/preview.p12"
+          trap 'rm -f "$key"' EXIT
+          export KEYPASS="$(openssl rand -hex 32)"
+          keytool -genkeypair -alias preview -keystore "$key" -storetype PKCS12 -storepass:env KEYPASS -keypass:env KEYPASS -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=BuildLens 0.2.0 Preview"
+          zipalign -f -p 4 app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/aligned.apk"
+          apksigner sign --ks "$key" --ks-pass env:KEYPASS --out "$APK" "$RUNNER_TEMP/aligned.apk"
+          apksigner verify --verbose --print-certs "$APK" | tee signature.txt
+          zipalign -c -p 4 "$APK"
+          aapt dump badging "$APK" > badging.txt
+          grep -F "package: name='dev.buildlens.offline.preview020' versionCode='2' versionName='0.2.0'" badging.txt
+          grep -F "sdkVersion:'26'" badging.txt
+          grep -F "targetSdkVersion:'35'" badging.txt
+          grep -F "launchable-activity: name='dev.buildlens.offline.MainActivity'" badging.txt
+          if grep -E '^uses-permission|^application-debuggable' badging.txt; then exit 1; fi
+          sha256sum "$APK" | tee SHA256SUMS.txt
+      - name: Publish versioned preview and invite feedback
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'NOTES'
+          BuildLens checks AndroidIDE and Gradle logs on your Android phone. It works offline and requests no Android permissions. It highlights the first example of each of 15 common issues and suggests what to check next.
+
+          **Install** on Android 8.0 or newer using the attached BuildLens-0.2.0-preview.apk. The app is named BuildLens Preview. This standalone test build uses a one-time signing key and a separate package ID. Future versions will require a separate installation. You can keep your existing build.
+
+          **Try it** with the built-in sample or import a UTF-8 log up to 2 MiB. Detection uses English text patterns and can miss or misclassify errors.
+
+          **Help improve detection** by [reporting a missed error or false positive](https://github.com/thakorpravin01354-dot/BuildLens/issues/new?template=diagnosis.md). Share a short synthetic example, expected line number and actual result. Keep private logs and credentials off GitHub.
+
+          The source tag contains the original app. The build workflow changes the displayed app name and package ID for the preview, pins the Gradle download checksum and signs the release APK. The Java analyzer and source version were tested separately. This preview APK has not been run on a phone.
+          NOTES
+          gh release create v0.2.0 "$APK" SHA256SUMS.txt signature.txt --target "$SOURCE" --prerelease --title "BuildLens v0.2.0 – Android preview" --notes-file notes.md
+          gh release view v0.2.0 --json url,assets,isDraft,isPrerelease,tagName
+          gh release download v0.2.0 --pattern "$APK" --dir "$RUNNER_TEMP/readback"
+          (cd "$RUNNER_TEMP/readback" && sha256sum -c "$GITHUB_WORKSPACE/SHA256SUMS.txt")
