@@ -1,38 +1,34 @@
-# BuildLens 0.3.0 · Development
+# BuildLens · Android build log analyzer
 
-Analyze Android build logs on your phone. The analyzer works offline, groups duplicate messages and shows a likely cause when it finds one. Android 8.0 or newer.
+Find the line to check first in an AndroidIDE or Gradle build log. BuildLens works offline on Android 8.0 or later, with 50 detection categories and advice in English and Hindi.
 
-## New in this branch
+**[Download BuildLens v0.3.0 for Android](https://github.com/thakorpravin01354-dot/BuildLens/releases/download/v0.3.0/BuildLens-0.3.0-test.apk)** · [Preview notes](https://github.com/thakorpravin01354-dot/BuildLens/releases/tag/v0.3.0) · [Verify the download](https://github.com/thakorpravin01354-dot/BuildLens/releases/download/v0.3.0/SHA256SUMS.txt) · [Share feedback](https://github.com/thakorpravin01354-dot/BuildLens/issues/new?template=preview.md)
 
-- 50 English detection rules covering dependency downloads, toolchains, Android resources, signing and installation.
-- A suggested starting line, issue levels and nearby messages that may be related. These are heuristics. A single category can hide later occurrences.
-- Switch between English and Hindi advice. Titles and the rest of the interface remain in English. Tap **Copy solution** to copy only the selected advice.
-- **Save report** opens Android’s document picker. The UTF-8 text report contains categories, line numbers and advice. It excludes raw log lines, paths and project names. The chosen document provider controls where the report is stored.
-- Explicit Gradle success and failure summaries. Multiple summaries request separate logs. No matching rule alone does not mean a build succeeded.
-
-## Builds and signing
-
-For a development build open this project root in AndroidIDE and select Assemble Debug. The debug ID ends in .debug. For the separate CI smoke test use only BuildLens-0.3.0-test.apk. Its ID ends in .test030 and its signing key lasts one run. Reinstalling a different test build may require removing the previous test app. The unsigned APK cannot be installed directly. See [local signing](docs/SIGNING.md) for a permanent identity.
-
-The [earlier v0.2.0 preview](https://github.com/thakorpravin01354-dot/BuildLens/releases/tag/v0.2.0) is a separate download with 15 categories. These screenshots show that previous version.
+This preview installs separately from [v0.2.0](https://github.com/thakorpravin01354-dot/BuildLens/releases/tag/v0.2.0). Its package is `dev.buildlens.offline.test030`. It uses a one-time signing key, so a future build signed with another key cannot update it in place. If you already installed this v0.3.0 test APK, you have the published build.
 
 <table>
-<tr>
-<td width="33%"><img src="docs/screenshots/sample.webp" alt="The sample identifies a missing Gradle launcher on line 2."></td>
-<td width="33%"><img src="docs/screenshots/offline.webp" alt="Two results from three error lines with airplane mode enabled."></td>
-<td width="33%"><img src="docs/screenshots/large-file.webp" alt="The large log preview and a storage error on line 16384."></td>
-</tr>
-<tr><td>Find the first match</td><td>Skip repeated errors</td><td>Scan beyond the preview</td></tr>
+<tr><td width="50%"><img src="docs/screenshots/hindi-030.png" alt="BuildLens highlights the missing Gradle launcher and gives Hindi advice."></td>
+<td width="50%"><img src="docs/screenshots/success-030.png" alt="BuildLens recognizes a successful build on line two and reports no matches."></td></tr>
+<tr><td>Hindi advice and one-tap copying</td><td>Successful build with zero matches</td></tr>
 </table>
 
-## Try it
+## Try it in a minute
 
-1. Launch the app. The built-in sample should show **Gradle launcher missing** on line 2.
-2. Tap **Clear**, long-press the text field, paste one failed build and tap **Analyze log**.
-3. Alternatively, tap **Open file** and select [multiple.txt](tests/multiple.txt) from the extracted project. BuildLens analyzes it automatically. The repeated SDK warning counts once, so the results are on lines 2 and 4.
-4. Tap Copy solution for the advice. Use **Clear** before switching logs.
+1. Open the sample. The missing Gradle launcher appears on line 2.
+2. Tap **Clear**, paste the following log and tap **Analyze log**.
 
-An error such as `bash: ./gradlew: No such file or directory` suggests checking the project root and wrapper files. An exit code alone can have several causes, so BuildLens leaves an isolated `exit code 127` unmatched.
+```text
+Starting build
+Could not resolve all files for configuration demo
+Caused by: HTTP 429 Too Many Requests
+BUILD FAILED in 5s
+```
+
+BuildLens suggests checking the rate limit on line 3 and marks line 2 as possibly related. The failure summary is on line 4.
+
+Switch on **Hindi advice** to change the suggestions. **Copy solution** copies the selected advice. **Save report** writes the categories, line numbers and suggested steps to a UTF-8 file using the system picker. It omits raw log lines. Choose a local folder if you want the file to stay on your device.
+
+You can also tap **Open file** and choose [multiple.txt](tests/multiple.txt) from the source archive. The duplicate SDK message counts once.
 
 ## What it detects
 
@@ -47,6 +43,10 @@ Rules match English text in log order. Only the first match per category appears
 | Large input file | Read-only preview of the first 500 UTF-16 code units. The analyzer scans beyond the preview. |
 | Oversized file | Rejected. The old text can remain visible. Check the status before pressing Analyze again. |
 
+## Verified preview
+
+[135 Java checks](https://github.com/thakorpravin01354-dot/BuildLens/actions/runs/50837869437) passed. [Six Android 15 emulator checks](https://github.com/thakorpravin01354-dot/BuildLens/actions/runs/50842671749) covered Hindi advice, successful builds, picker cancellation, rotation and preference retention. The [publication workflow](https://github.com/thakorpravin01354-dot/BuildLens/actions/runs/50843703317) downloaded and compared the published files with the tested artifacts.
+
 ## Build from source
 
 Open the directory containing `settings.gradle` and `gradlew` in AndroidIDE or Android Studio. Use JDK 17, SDK platform 35, Build Tools 35.0.0, Android Gradle Plugin 8.9.2 and the included Gradle 8.11.1 wrapper. The initial build needs access to dependencies or a prepared cache.
@@ -58,7 +58,7 @@ chmod +x gradlew
 ./gradlew :app:assembleDebug
 ```
 
-On Windows run `gradlew.bat :app:assembleDebug`. In AndroidIDE select **Assemble Debug**. The expected debug output is `app/build/outputs/apk/debug/app-debug.apk`. This source package contains no APK or signing keys.
+On Windows run `gradlew.bat :app:assembleDebug`. In AndroidIDE select **Assemble Debug**. The expected debug output is `app/build/outputs/apk/debug/app-debug.apk`. The debug package ends in .debug. The published test package was built separately with [Android SDK tools](tools/sdk-build.sh). See [local signing](docs/SIGNING.md) for builds you maintain yourself.
 
 ## Privacy and verification
 

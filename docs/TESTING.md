@@ -1,8 +1,15 @@
-# 0.3.0 test plan
+# BuildLens 0.3.0 verification
 
 Run sh tests/check.sh with JDK 17 or later. Expected result is 135 checks. The combined synthetic test checks 50 matches and the outcome on line 51. Tests also cover Devanagari advice, sensitive input exclusion, HTTP failures, cause selection, repeated messages, line order and size limits.
 
-## New device checks still required
+## Observed results
+
+- [Java and Android build](https://github.com/thakorpravin01354-dot/BuildLens/actions/runs/50837869437) completed all 135 Java checks and verified APK packaging and signing.
+- A phone test showed the sample and the HTTP 429 example, including related line numbers. The Hindi clipboard text matched the advice. The supplied UTF-8 report contained both findings and excluded all four raw lines of that example.
+- [Android 15 emulator](https://github.com/thakorpravin01354-dot/BuildLens/actions/runs/50842671749) verified Hindi advice, successful build recognition, cancellation of Open file and Save report, rotation and Hindi preference after restart. Cancellation preserved the prior result. Storage side effects were not inspected. Earlier attempts encountered an emulator profile issue, a portrait-only display and a system launcher dialog. The successful run used the unchanged APK.
+- [Release readback](https://github.com/thakorpravin01354-dot/BuildLens/actions/runs/50843703317) matched the original APK, checksum and certificate report byte for byte.
+
+## Manual checks to reproduce
 
 1. Launch the sample, switch Hindi on and tap Copy solution. Paste into an empty note. Only the Hindi advice should appear. Switch back to English.
 2. Import tests/cause.txt. Expect a failed outcome with the HTTP 429 cause on line 3 and related resolution failure on line 2. Save a report and check it includes advice but no raw input or sample path.
